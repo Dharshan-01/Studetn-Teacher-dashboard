@@ -1,0 +1,8 @@
+flask
+psycopg2-binary
+python-dotenv
+opencv-python
+ultralytics
+transformers
+pillow
+torch

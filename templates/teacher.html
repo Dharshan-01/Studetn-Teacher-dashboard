@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Teacher Dashboard</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background: #f4f7f6; padding: 20px; margin: 0; position: relative;}
+        .dashboard { display: flex; gap: 20px; max-width: 1200px; margin: auto; flex-wrap: wrap;}
+        .card { background: white; padding: 20px; border-radius: 15px; box-shadow: 0 5px 15px rgba(0,0,0,0.05); flex: 1; min-width: 300px; margin-bottom: 20px;}
+        .suggestion-item { background: #fdf2f8; padding: 15px; border-left: 4px solid #ed64a6; margin-bottom: 15px; border-radius: 4px; }
+        input[type="text"] { width: 70%; padding: 8px; border: 1px solid #ccc; border-radius: 4px; }
+        button { padding: 8px 15px; background: #4299e1; color: white; border: none; border-radius: 4px; cursor: pointer; transition: 0.2s;}
+        button:hover { background: #3182ce; }
+        button:disabled { background: #cbd5e0; cursor: not-allowed; }
+        .profile-wrapper { position: absolute; top: 20px; right: 20px; text-align: left; z-index: 1000;}
+        .profile-icon { width: 45px; height: 45px; background: #ed64a6; color: white; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 22px; cursor: pointer; box-shadow: 0 3px 6px rgba(0,0,0,0.16); transition: 0.3s; }
+        .dropdown-menu { display: none; position: absolute; right: 0; top: 55px; background: white; width: 220px; border-radius: 10px; box-shadow: 0 5px 15px rgba(0,0,0,0.2); padding: 20px; z-index: 100; border: 1px solid #eaeaea; }
+        .dropdown-menu.show { display: block; }
+        .dropdown-menu h4 { margin: 0 0 5px 0; color: #2d3748; }
+        .dropdown-menu p { margin: 0 0 15px 0; color: #718096; font-size: 13px; line-height: 1.4; }
+        .logout-btn { display: block; width: 100%; text-align: center; background: #fc8181; color: white; padding: 10px 0; text-decoration: none; border-radius: 6px; font-weight: bold; transition: 0.2s; }
+        .header-bar { max-width: 1200px; margin: 60px auto 20px auto; display: flex; justify-content: space-between; align-items: center; }
+        select.chart-select { padding: 8px; border-radius: 5px; border: 1px solid #cbd5e0; }
+    </style>
+</head>
+<body>
+    <div class="profile-wrapper">
+        <div class="profile-icon" onclick="toggleProfile()">👩‍🏫</div>
+        <div class="dropdown-menu" id="profileDropdown">
+            <h4>{{ user.name }}</h4>
+            <p><strong>Role:</strong> {{ user.role }}<br>{{ user.details }}</p>
+            <a href="/logout" class="logout-btn">Logout 🚪</a>
+        </div>
+    </div>
+
+    <div class="header-bar">
+        <h2 style="margin: 0;">Live Class Engagement Dashboard</h2>
+        <button onclick="clearBoard()" style="background: #fc8181; font-weight: bold;">🗑️ Clear Class Board</button>
+    </div>
+
+    <!-- Top Row: Live Polls & Chats -->
+    <div class="dashboard">
+        <div class="card" style="flex: 1.5;">
+            <h3>Live Poll: Class Understanding Level</h3>
+            <canvas id="moodChart"></canvas>
+        </div>
+        <div class="card">
+            <h3>Student Suggestions</h3>
+            <div id="suggestionsList">Loading...</div>
+        </div>
+    </div>
+
+    <!-- Bottom Row: New AI Feature -->
+    <div class="dashboard">
+        <div class="card" style="flex: 100%;">
+            <h3>🤖 AI Post-Class Video Analysis</h3>
+            <p style="color: #718096;">Upload a recording of your classroom to automatically detect and map student facial emotions (Happy, Sad, Angry, Surprise, etc.)</p>
+            
+            <div style="background: #edf2f7; padding: 20px; border-radius: 10px; display: flex; gap: 10px; align-items: center; margin-bottom: 20px;">
+                <input type="file" id="videoFile" accept="video/mp4,video/avi,video/mov" style="flex: 1;">
+                <button id="uploadBtn" onclick="analyzeVideo()" style="background: #805ad5;">Upload & Analyze Video</button>
+            </div>
+            
+            <p id="uploadStatus" style="font-weight: bold;"></p>
+
+            <div id="aiResultsSection" style="display: none;">
+                <div style="display: flex; gap: 15px; margin-bottom: 20px; align-items: center; flex-wrap: wrap;">
+                    <h4 style="margin: 0;">Emotion Analysis Results</h4>
+                    
+                    <!-- NEW: Dropdown to filter specific emotions -->
+                    <select id="emotionFilter" class="chart-select" onchange="renderAiChart()">
+                        <option value="all">All Emotions</option>
+                        <option value="happy">Happy 😊</option>
+                        <option value="neutral">Neutral 😐</option>
+                        <option value="surprise">Surprise 😲</option>
+                        <option value="sad">Sad 😢</option>
+                        <option value="angry">Angry 😡</option>
+                        <option value="fear">Fear 😨</option>
+                        <option value="disgust">Disgust 🤢</option>
+                    </select>
+
+                    <select id="chartType" class="chart-select" onchange="renderAiChart()">
+                        <option value="line_timeline">Timeline (Line Chart)</option>
+                        <option value="bar_timeline">Timeline (Bar Chart)</option>
+                        <option value="bar_overall">Overall Totals (Bar Chart)</option>
+                        <option value="pie">Overall Totals (Pie Chart)</option>
+                        <option value="doughnut">Overall Totals (Doughnut)</option>
+                    </select>
+                </div>
+                <div style="max-width: 800px; margin: auto;">
+                    <canvas id="aiEmotionChart"></canvas>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        function toggleProfile() { document.getElementById("profileDropdown").classList.toggle("show"); }
+        window.onclick = function(event) {
+            if (!event.target.matches('.profile-icon')) { document.querySelectorAll('.dropdown-menu').forEach(d => d.classList.remove('show')); }
+        }
+
+        // --- Live Poll Chart Logic ---
+        const ctx = document.getElementById('moodChart').getContext('2d');
+        const moodChart = new Chart(ctx, {
+            type: 'bar',
+            data: {
+                labels: ['Interested', 'Confused', 'Bored', 'Too Fast', 'Too Slow'],
+                datasets: [{
+                    label: 'Number of Students',
+                    data: [0, 0, 0, 0, 0],
+                    backgroundColor: ['#48bb78', '#ecc94b', '#f56565', '#ed8936', '#4299e1']
+                }]
+            },
+            options: { scales: { y: { beginAtZero: true, ticks: { stepSize: 1 } } }, animation: { duration: 500 } }
+        });
+
+        function fetchData() {
+            fetch('/api/data')
+                .then(res => {
+                    if (res.status === 401) { window.location.href = '/'; return null; }
+                    return res.json();
+                })
+                .then(data => {
+                    if (!data) return;
+                    moodChart.data.datasets[0].data = [
+                        data.reactions.interested, data.reactions.confused, data.reactions.bored, data.reactions.fast, data.reactions.slow
+                    ];
+                    moodChart.update();
+
+                    const activeElement = document.activeElement;
+                    const isTyping = activeElement && activeElement.tagName === 'INPUT' && activeElement.id.startsWith('reply-');
+
+                    if (!isTyping) {
+                        const sList = document.getElementById('suggestionsList');
+                        sList.innerHTML = '';
+                        if (data.suggestions.length === 0) sList.innerHTML = '<p>No suggestions yet.</p>';
+                        
+                        data.suggestions.forEach(s => {
+                            if (!s.reply) {
+                                sList.innerHTML += `
+                                    <div class="suggestion-item">
+                                        <p><strong>Anonymous:</strong> ${s.text}</p>
+                                        <input type="text" id="reply-${s.id}" placeholder="Type reply...">
+                                        <button onclick="sendReply(${s.id})">Reply</button>
+                                    </div>`;
+                            } else {
+                                sList.innerHTML += `
+                                    <div class="suggestion-item" style="background:#e6fffa; border-color:#38b2ac;">
+                                        <p><strong>Anonymous:</strong> ${s.text}</p>
+                                        <p style="color:#319795; margin:0;"><em>Replied: ${s.reply}</em></p>
+                                    </div>`;
+                            }
+                        });
+                    }
+                });
+        }
+
+        function sendReply(id) {
+            const replyText = document.getElementById(`reply-${id}`).value;
+            fetch('/api/reply', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ id: id, reply: replyText })
+            }).then(() => fetchData());
+        }
+
+        function clearBoard() {
+            if(confirm("Are you sure you want to wipe all student chats and reactions for this class?")) {
+                fetch('/api/teacher/clear', {method: 'POST'}).then(() => fetchData());
+            }
+        }
+
+        setInterval(fetchData, 2000);
+        fetchData(); 
+
+        // --- NEW: AI Video Analysis Logic ---
+        let currentAiData = null;
+        let aiChartInstance = null;
+        const EMOTIONS = ["happy", "neutral", "surprise", "sad", "angry", "fear", "disgust"];
+        
+        // Use a dictionary mapping to keep colors consistent across single/multiple selections
+        const EMOTION_COLORS = {
+            happy: '#48bb78',
+            neutral: '#a0aec0',
+            surprise: '#ecc94b',
+            sad: '#4299e1',
+            angry: '#f56565',
+            fear: '#9f7aea',
+            disgust: '#ed8936'
+        };
+
+        function analyzeVideo() {
+            const fileInput = document.getElementById('videoFile');
+            const file = fileInput.files[0];
+            if (!file) { alert("Please select a video file first!"); return; }
+
+            const formData = new FormData();
+            formData.append('video', file);
+
+            const statusText = document.getElementById('uploadStatus');
+            const btn = document.getElementById('uploadBtn');
+            
+            statusText.innerText = "⏳ Uploading and processing AI models... This may take several minutes depending on video length.";
+            statusText.style.color = "#ed8936";
+            btn.disabled = true;
+
+            fetch('/api/teacher/analyze_video', {
+                method: 'POST',
+                body: formData
+            })
+            .then(res => res.json())
+            .then(data => {
+                btn.disabled = false;
+                if(data.error) {
+                    statusText.innerText = "❌ Error: " + data.error;
+                    statusText.style.color = "#e53e3e";
+                } else {
+                    statusText.innerText = "✅ Video Analysis Complete!";
+                    statusText.style.color = "#38a169";
+                    currentAiData = data.data; // Store the JSON data
+                    document.getElementById('aiResultsSection').style.display = 'block';
+                    renderAiChart(); // Render initial chart
+                }
+            })
+            .catch(err => {
+                btn.disabled = false;
+                statusText.innerText = "❌ Failed to connect to server.";
+                statusText.style.color = "#e53e3e";
+            });
+        }
+
+        function renderAiChart() {
+            if (!currentAiData) return;
+            
+            const chartTypeStr = document.getElementById('chartType').value;
+            const emotionFilter = document.getElementById('emotionFilter').value;
+            const ctxAi = document.getElementById('aiEmotionChart').getContext('2d');
+            
+            // Destroy the old chart if switching views
+            if (aiChartInstance) aiChartInstance.destroy();
+
+            // Determine which emotions to show based on the filter
+            const activeEmotions = emotionFilter === 'all' ? EMOTIONS : [emotionFilter];
+
+            // Timeline charts (Line or Bar over time)
+            if (chartTypeStr.includes('timeline')) {
+                const chartJsType = chartTypeStr.split('_')[0]; // extracts 'line' or 'bar'
+                const labels = currentAiData.map(d => `Time ${d.time}s`);
+                
+                const datasets = activeEmotions.map(emotion => {
+                    return {
+                        label: emotion.charAt(0).toUpperCase() + emotion.slice(1),
+                        data: currentAiData.map(d => d.counts[emotion] || 0),
+                        borderColor: EMOTION_COLORS[emotion],
+                        backgroundColor: EMOTION_COLORS[emotion],
+                        fill: false,
+                        tension: 0.2
+                    };
+                });
+
+                aiChartInstance = new Chart(ctxAi, {
+                    type: chartJsType,
+                    data: { labels: labels, datasets: datasets },
+                    options: { responsive: true, scales: { y: { beginAtZero: true } } }
+                });
+            } 
+            // Overall Aggregated Totals (Bar, Pie, or Doughnut)
+            else {
+                const chartJsType = chartTypeStr === 'bar_overall' ? 'bar' : chartTypeStr;
+                const totals = {};
+                activeEmotions.forEach(e => totals[e] = 0);
+                
+                currentAiData.forEach(d => {
+                    activeEmotions.forEach(e => { totals[e] += (d.counts[e] || 0); });
+                });
+
+                const dataValues = activeEmotions.map(e => totals[e]);
+                const capitalizedLabels = activeEmotions.map(e => e.charAt(0).toUpperCase() + e.slice(1));
+                const bgColors = activeEmotions.map(e => EMOTION_COLORS[e]);
+
+                aiChartInstance = new Chart(ctxAi, {
+                    type: chartJsType,
+                    data: {
+                        labels: capitalizedLabels,
+                        datasets: [{
+                            label: 'Total Emotion Count',
+                            data: dataValues,
+                            backgroundColor: bgColors
+                        }]
+                    },
+                    options: { 
+                        responsive: true, 
+                        scales: chartJsType === 'bar' ? { y: { beginAtZero: true } } : {} 
+                    }
+                });
+            }
+        }
+    </script>
+</body>
+</html>

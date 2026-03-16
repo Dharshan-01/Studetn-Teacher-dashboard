@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Student Panel</title>
+    <style>
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background: #f4f7f6; padding: 20px; text-align: center; position: relative; margin: 0;}
+        .container { max-width: 600px; margin: 60px auto auto; background: white; padding: 30px; border-radius: 15px; box-shadow: 0 5px 15px rgba(0,0,0,0.05); }
+        .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(100px, 1fr)); gap: 15px; margin-bottom: 30px; }
+        .reaction-btn { padding: 20px; font-size: 16px; border: none; border-radius: 10px; cursor: pointer; transition: 0.2s; background: #e2e8f0; }
+        .reaction-btn:hover { transform: scale(1.05); background: #cbd5e1; }
+        .reaction-btn:active { transform: scale(0.95); }
+        textarea { width: 100%; height: 100px; padding: 10px; border-radius: 8px; border: 1px solid #ccc; box-sizing: border-box; margin-bottom: 10px; }
+        .send-btn { padding: 10px 20px; background: #48bb78; color: white; border: none; border-radius: 5px; cursor: pointer; }
+        .send-btn:hover { background: #38a169; }
+        #toast { display: none; color: #48bb78; font-weight: bold; margin-top: 10px; }
+        .profile-wrapper { position: absolute; top: 20px; right: 20px; text-align: left; }
+        .profile-icon { width: 45px; height: 45px; background: #667eea; color: white; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 22px; cursor: pointer; box-shadow: 0 3px 6px rgba(0,0,0,0.16); transition: 0.3s; }
+        .dropdown-menu { display: none; position: absolute; right: 0; top: 55px; background: white; width: 220px; border-radius: 10px; box-shadow: 0 5px 15px rgba(0,0,0,0.2); padding: 20px; z-index: 100; border: 1px solid #eaeaea; }
+        .dropdown-menu.show { display: block; }
+        .dropdown-menu h4 { margin: 0 0 5px 0; color: #2d3748; }
+        .dropdown-menu p { margin: 0 0 15px 0; color: #718096; font-size: 13px; line-height: 1.4; }
+        .logout-btn { display: block; width: 100%; text-align: center; background: #fc8181; color: white; padding: 10px 0; text-decoration: none; border-radius: 6px; font-weight: bold; transition: 0.2s; }
+    </style>
+</head>
+<body>
+    <div class="profile-wrapper">
+        <div class="profile-icon" onclick="toggleProfile()">👤</div>
+        <div class="dropdown-menu" id="profileDropdown">
+            <h4>{{ user.name }}</h4>
+            <p><strong>Roll No:</strong> {{ user.roll_number }}<br><strong>Email:</strong> {{ user.email }}<br><strong>Phone:</strong> {{ user.phone }}</p>
+            <a href="/logout" class="logout-btn">Logout 🚪</a>
+        </div>
+    </div>
+
+    <div class="container">
+        <h2>How are you feeling about the class?</h2>
+        <div class="grid">
+            <button class="reaction-btn" onclick="sendReaction('interested')">😊 Interested</button>
+            <button class="reaction-btn" onclick="sendReaction('confused')">🤨 Confused</button>
+            <button class="reaction-btn" onclick="sendReaction('bored')">😴 Bored</button>
+            <button class="reaction-btn" onclick="sendReaction('fast')">⏩ Too Fast</button>
+            <button class="reaction-btn" onclick="sendReaction('slow')">⏪ Too Slow</button>
+        </div>
+        <h3>Suggestions / Questions</h3>
+        <textarea id="suggestionBox" placeholder="Need the teacher to explain something differently? Type here..."></textarea>
+        <button class="send-btn" onclick="sendSuggestion()">Send Suggestion</button>
+        <div id="toast">Sent successfully!</div>
+        
+        <div id="replies-section" style="margin-top: 30px; text-align: left;">
+            <h3>Teacher Replies</h3>
+            <div id="replies-list"></div>
+        </div>
+    </div>
+
+    <script>
+        function toggleProfile() { document.getElementById("profileDropdown").classList.toggle("show"); }
+        window.onclick = function(event) {
+            if (!event.target.matches('.profile-icon')) {
+                document.querySelectorAll('.dropdown-menu').forEach(d => d.classList.remove('show'));
+            }
+        }
+
+        function sendReaction(type) {
+            fetch('/api/react', {
+                method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ reaction: type })
+            });
+            showToast("Reaction sent!");
+        }
+
+        function sendSuggestion() {
+            const text = document.getElementById('suggestionBox').value;
+            if(!text) return;
+
+            // FIX: Grab exactly what the template rendered and send it to the server
+            const payload = {
+                suggestion: text, 
+                name: "{{ user.name }}", 
+                userid: "{{ user.roll_number }}" 
+            };
+
+            fetch('/api/suggest', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload)
+            }).then(res => {
+                if(res.status === 401) { window.location.href = '/'; return; }
+                document.getElementById('suggestionBox').value = '';
+                showToast("Suggestion sent!");
+            });
+        }
+
+        function showToast(msg) {
+            const toast = document.getElementById('toast');
+            toast.innerText = msg;
+            toast.style.display = 'block';
+            setTimeout(() => toast.style.display = 'none', 2000);
+        }
+
+        setInterval(() => {
+            fetch('/api/data')
+                .then(res => {
+                    if (res.status === 401) { window.location.href = '/'; return null; }
+                    return res.json();
+                })
+                .then(data => {
+                    if (!data) return;
+                    const list = document.getElementById('replies-list');
+                    list.innerHTML = '';
+                    if (data.suggestions) {
+                        data.suggestions.forEach(s => {
+                            if(s.reply) {
+                                list.innerHTML += `<div style="background:#edf2f7; padding:10px; margin-bottom:10px; border-radius:5px;">
+                                    <strong>You asked:</strong> ${s.text}<br><strong style="color:#4299e1;">Teacher:</strong> ${s.reply}
+                                </div>`;
+                            }
+                        });
+                    }
+                });
+        }, 3000);
+    </script>
+</body>
+</html>
